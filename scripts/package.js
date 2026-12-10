@@ -1,6 +1,10 @@
 // Builds the Chrome Web Store upload zip (unlisted listing) from the
-// already-built dist/content.js plus manifest.json and icons/. Run via
-// `npm run package` (runs `npm run build` first).
+// files referenced by manifest.json (plus manifest.json itself). Run via
+// `npm run package` (runs `npm run build` first, producing the bundled
+// dist/content.js the manifest's content_scripts entry points at).
+// Deriving the file list from the manifest (instead of hardcoding it)
+// keeps the zip correct when icons/scripts change, and fails loudly if
+// any referenced asset (incl. dist/content.js) is missing on disk.
 //
 // Uses Node's built-in zlib deflate + a hand-rolled ZIP (local file headers
 // + central directory) instead of a `zip` CLI dependency, since Git Bash on
@@ -12,25 +16,36 @@ import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
 const manifestPath = path.join(root, "manifest.json");
-const distEntry = path.join(root, "dist", "content.js");
-
-if (!existsSync(distEntry)) {
-  console.error("dist/content.js missing — run `npm run build` first.");
-  process.exit(1);
-}
 
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const outDir = path.join(root, "release");
 mkdirSync(outDir, { recursive: true });
 const outFile = path.join(outDir, `screener-ai-context-v${manifest.version}.zip`);
 
+function iconFiles(icons) {
+  if (!icons) return [];
+  return typeof icons === "string" ? [icons] : Object.values(icons);
+}
+
 const files = [
   "manifest.json",
-  "dist/content.js",
-  "icons/icon16.png",
-  "icons/icon48.png",
-  "icons/icon128.png",
-];
+  manifest.background?.service_worker,
+  ...(manifest.content_scripts ?? []).flatMap((cs) => [...(cs.js ?? []), ...(cs.css ?? [])]),
+  ...iconFiles(manifest.icons),
+  ...iconFiles(manifest.action?.default_icon),
+  ...(manifest.web_accessible_resources ?? []).flatMap((war) => war.resources ?? []),
+].filter((rel, index, all) => rel && all.indexOf(rel) === index);
+
+const missing = files.filter((rel) => !existsSync(path.join(root, rel)));
+if (missing.length > 0) {
+  for (const rel of missing) {
+    console.error(`Referenced in manifest.json but missing on disk: ${rel}`);
+  }
+  if (missing.includes("dist/content.js")) {
+    console.error("dist/content.js missing — run `npm run build` first.");
+  }
+  process.exit(1);
+}
 
 function crc32(buf) {
   let table = crc32.table;

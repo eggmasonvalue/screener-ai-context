@@ -23,7 +23,17 @@
  * "shp", both 404). It's left out of PARENTS below until confirmed rather
  * than guessing further; `fetchSchedulesForSection` fails soft on 404s
  * regardless, so adding a wrong guess here would silently do nothing anyway.
+ *
+ * Mode: consolidated pages (authoritative `#company-info[data-consolidated]`
+ * = `"true"`, see `extras.js#getViewMode`) append `&consolidated=` —
+ * Screener treats the empty value identically to `consolidated=true`
+ * (verified live on RELIANCE, 2026-12-10). Standalone pages (canonical bare
+ * `/company/<SYM>/`, no such attribute) must append nothing: any
+ * `consolidated=` value, even empty, selects consolidated figures and
+ * would mismatch the standalone tables it is appended to.
  */
+
+import { getViewMode } from "./extras.js";
 
 const PARENTS = [
   { label: "Sales breakdown (annual)", parent: "Sales", section: "profit-loss" },
@@ -58,25 +68,55 @@ export function getCompanyId() {
   return el ? el.getAttribute("data-company-id") : null;
 }
 
+// Row keys Screener mixes into a row's period map that are not periods:
+// `isExpandable` (raw onclick JS on some rows) and `tooltips` (an object
+// of absolute ₹ values behind `%` rows, e.g. `Material Cost %`, verified
+// live on RELIANCE, 2026-12-10). Any other non-primitive value is also
+// treated as metadata at period-derivation time (see below).
+const METADATA_KEYS = new Set(["isExpandable", "tooltips"]);
+
+function isPrimitiveCell(value) {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
+
 function jsonToMarkdownTable(json) {
-  // Each row's value object carries Screener's own `isExpandable` field
-  // alongside the period columns (its value is the row's raw onclick JS,
-  // e.g. `Company.showSchedule("X", "profit-loss", this)`) — strip it from
-  // both the row list and every row's period set so it never surfaces as a
-  // phantom "period" column.
-  const rows = Object.entries(json).filter(([k]) => k !== "isExpandable");
+  if (!json || typeof json !== "object" || Array.isArray(json)) return "";
+  const rows = Object.entries(json).filter(
+    ([k, v]) => !METADATA_KEYS.has(k) && v !== null && typeof v === "object" && !Array.isArray(v),
+  );
   if (rows.length === 0) return "";
-  const periods = Object.keys(rows[0][1]).filter((k) => k !== "isExpandable");
+  // Period columns are the union across all rows (rows can be
+  // heterogeneous), excluding metadata keys and any key that carries a
+  // non-primitive value in any row — those must never surface as a
+  // phantom "period" column rendering `[object Object]`.
+  const excluded = new Set(METADATA_KEYS);
+  for (const [, values] of rows) {
+    for (const [k, v] of Object.entries(values)) {
+      if (!isPrimitiveCell(v)) excluded.add(k);
+    }
+  }
+  const periods = [];
+  for (const [, values] of rows) {
+    for (const k of Object.keys(values)) {
+      if (!excluded.has(k) && !periods.includes(k)) periods.push(k);
+    }
+  }
+  if (periods.length === 0) return "";
   const header = `| Line | ${periods.join(" | ")} |`;
   const sep = `| --- | ${periods.map(() => "---").join(" | ")} |`;
-  const body = rows.map(
-    ([name, values]) => `| ${name} | ${periods.map((p) => values[p] ?? "").join(" | ")} |`,
-  );
+  const body = rows.map(([name, values]) => {
+    const cells = periods.map((p) => {
+      const v = values[p];
+      return isPrimitiveCell(v) ? String(v) : "";
+    });
+    return `| ${name} | ${cells.join(" | ")} |`;
+  });
   return [header, sep, ...body].join("\n");
 }
 
 async function fetchSchedule(companyId, { label, parent, section }) {
-  const url = `/api/company/${companyId}/schedules/?parent=${encodeURIComponent(parent)}&section=${section}&consolidated=`;
+  const consolidatedSuffix = getViewMode() === "consolidated" ? "&consolidated=" : "";
+  const url = `/api/company/${companyId}/schedules/?parent=${encodeURIComponent(parent)}&section=${section}${consolidatedSuffix}`;
   try {
     const res = await fetch(url, { credentials: "same-origin" });
     if (!res.ok) return "";

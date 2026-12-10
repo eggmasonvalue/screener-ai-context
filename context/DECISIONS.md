@@ -75,3 +75,35 @@ and not worth the reverse-engineering to find out for what would still be a
 fragile integration. One extra manual paste step is the far more durable
 tradeoff.
 Status: active
+
+## 2026-12-10 — Consolidated vs standalone mode from `[data-consolidated]`
+
+Context: Standalone pages use the bare `/company/<SYM>/` URL and
+consolidated pages add `/consolidated/`; `#company-info` carries
+`data-consolidated="true"` only on consolidated pages. Screener treats
+an empty `&consolidated=` schedules parameter as `consolidated=true`.
+Decision: read mode from `#company-info[data-consolidated]`, falling
+back to a `/consolidated/` URL check only when `#company-info` is
+absent. Consolidated schedule requests keep the `&consolidated=`
+suffix; standalone requests omit the parameter entirely. The same
+mode drives `extras.js` segments/RPT/insights parameters.
+Tradeoff: couples mode detection to an unpublished DOM attribute —
+mitigated by the URL fallback and contract tests pinning both
+RELIANCE pages. Rejected: detecting standalone from a `/standalone/`
+URL segment, which matches no live URL.
+Status: active
+
+## 2026-12-10 — `#top-ratios` parsed as a `<ul>` list
+
+Context: `#top-ratios` is a `<ul>` of 9 `<li>` items (`span.name` +
+`span.value` inlining currency/number/unit, e.g. `₹ 17,29,120 Cr.`).
+Schedule `%` rows carry absolute values only in `tooltips` objects,
+plus an `isExpandable` JS string.
+Decision: parse the list items into a two-column Markdown key-value
+table (`Ratio` | `Value`), falling back to a table inside the
+container when no items parse. Strip `tooltips`, `isExpandable`, and
+any other non-primitive schedule keys so they cannot become phantom
+period columns or `[object Object]` cells.
+Tradeoff: a bespoke reader for one section instead of the generic
+table helper, which yields nothing on this markup.
+Status: active

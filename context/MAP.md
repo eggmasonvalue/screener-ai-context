@@ -25,7 +25,9 @@ flowchart TD
   page (overview ratio box, Quarters, P&L, Balance Sheet,
   Cash Flow, Ratios, Shareholding Pattern, Peer Comparison, Company Insights
   Yearly view) straight from the
-  live DOM via element ids. Selectors were captured from a live page and are
+  live DOM via element ids. `#top-ratios` is a `<ul>` of `<li>`
+  (`span.name`/`span.value`) items; `overviewRatios()` renders it as a
+  Markdown `Ratio`/`Value` key-value table. Selectors were captured from a live page and are
   not an official contract — see the file's header comment before assuming a
   selector is stable. Insights specifically uses `extras.js`'s
   `insightsTableToMarkdown` (not the generic `tableToMarkdown`) to strip
@@ -37,7 +39,15 @@ flowchart TD
   (`/api/company/<id>/schedules/?parent=<Row>&section=<section>`) only when
   clicked. This module calls that endpoint directly (`Promise.all` over a
   known parent/section list) instead of simulating clicks, using the
-  `data-company-id` embedded in the page DOM. Fails soft (empty string) per
+  `data-company-id` embedded in the page DOM. Mode comes from
+  `#company-info[data-consolidated]` (`extras.js#getViewMode`, URL
+  `/consolidated/` fallback only): consolidated requests append
+  `&consolidated=`, standalone requests append nothing — any
+  `consolidated=` value, even empty, selects consolidated figures.
+  Row payloads may carry non-period metadata (`isExpandable`, and
+  `tooltips` objects behind `%` rows); those keys and any other
+  non-primitive values are stripped so they never become phantom
+  period columns or `[object Object]` cells. Fails soft (empty string) per
   parent on any 404/network error.
 - `src/extras.js` — four more lazily-loaded widgets, each with its own
   fetch pattern (see the file's header comment for full detail):
@@ -58,7 +68,23 @@ XMLHttpRequest`; without that header this one endpoint returns the full
   Shareholding Pattern) is deliberately not covered here.
   This module also exports `insightsTableToMarkdown`, shared with
   `dom-sections.js`'s Yearly Insights reader, which strips per-cell
-  source-citation tooltips (see "Company Insights" below).
+  source-citation tooltips (see "Company Insights" below). Mode for its
+  fetchers is `getViewMode()` (`#company-info[data-consolidated]`
+  authoritative; URL `/consolidated/` fallback only). Premium-gated placeholder
+  responses are omitted silently: segment fragments saying "upgrade to
+  premium" or carrying names-only rows with no numeric values, and
+  insights tables whose cells are `x,xxx`-style masks (anonymous
+  sessions) never reach the export.
+- `tests/` — vitest + jsdom suites (`npm test` offline; `npm run
+test:live` live). `tests/fixtures/live/` holds verbatim captured
+  RELIANCE consolidated + standalone pages, schedules JSON (incl. `%`
+  rows with `tooltips`), and a premium segment fragment, each with a
+  provenance header (source URL + 2026-12-10 capture date; JSON fixtures
+  strip leading `//` lines before parsing). `tests/contract.live.test.js`
+  re-fetches the live pages/APIs weekly
+  (`.github/workflows/live-contracts.yml`) with zero skips.
+  `scripts/package.js` derives the zip file list from `manifest.json` and
+  fails loudly on any missing referenced asset.
 - `src/content.js` — orchestrator. Injects the two floating buttons and
   assembles the final document order: each statement (Quarterly Results,
   Profit & Loss, Balance Sheet, Cash Flow) is immediately followed by its
@@ -111,3 +137,11 @@ script's DOM by design (Same-Origin Policy). See `context/DECISIONS.md`
   already in the DOM behind CSS has not been verified.
 - "Trades" (next to Shareholding Pattern) is out of scope for now — not
   investigated.
+- Some companies' `Sales+` row is a growth toggle rather than a schedule
+  (`toggleSalesGrowth`, not `showSchedule` — RELIANCE verified
+  2026-12-10), so the `Sales` schedule parents simply return `{}` and are
+  omitted; harmless, and no Sales schedule shape is guessed at.
+- Premium-account shapes for segments/insights are unverifiable from
+  anonymous sessions (only placeholder responses are observable live).
+  Placeholders are omitted; a logged-in capture would be needed to pin
+  the premium shapes.

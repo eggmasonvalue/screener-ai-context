@@ -24,7 +24,19 @@ export default [
     },
   },
   {
-    ignores: ["dist/**", "node_modules/**"],
+    ignores: ["dist/**", "node_modules/**", "release/**", "tests/fixtures/**"],
+  },
+  {
+    files: ["tests/**", "vitest.config.mjs", "vitest.live.config.mjs"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "module",
+      globals: {
+        process: "readonly",
+        Buffer: "readonly",
+        console: "readonly",
+      },
+    },
   },
   {
     files: ["scripts/**"],
