@@ -26,9 +26,8 @@ flowchart TD
   Cash Flow, Ratios, Shareholding Pattern, Peer Comparison, Company Insights
   Yearly view) straight from the
   live DOM via element ids. `#top-ratios` is a `<ul>` of `<li>`
-  (`span.name`/`span.value`) items, not a `<table>` (verified live on
-  RELIANCE, 2026-12-10) — `overviewRatios()` renders it as a Markdown
-  `Ratio`/`Value` key-value table. Selectors were captured from a live page and are
+  (`span.name`/`span.value`) items; `overviewRatios()` renders it as a
+  Markdown `Ratio`/`Value` key-value table. Selectors were captured from a live page and are
   not an official contract — see the file's header comment before assuming a
   selector is stable. Insights specifically uses `extras.js`'s
   `insightsTableToMarkdown` (not the generic `tableToMarkdown`) to strip
@@ -71,8 +70,7 @@ XMLHttpRequest`; without that header this one endpoint returns the full
   `dom-sections.js`'s Yearly Insights reader, which strips per-cell
   source-citation tooltips (see "Company Insights" below). Mode for its
   fetchers is `getViewMode()` (`#company-info[data-consolidated]`
-  authoritative, URL `/consolidated/` fallback — never a `/standalone/`
-  URL test, which matches no live URL). Premium-gated placeholder
+  authoritative; URL `/consolidated/` fallback only). Premium-gated placeholder
   responses are omitted silently: segment fragments saying "upgrade to
   premium" or carrying names-only rows with no numeric values, and
   insights tables whose cells are `x,xxx`-style masks (anonymous

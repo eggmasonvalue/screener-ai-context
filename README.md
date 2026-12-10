@@ -44,7 +44,7 @@ Both consolidated (`/company/<TICKER>/consolidated/`) and standalone
 the mode of the page you are on, so breakdowns are never fetched in the
 wrong mode. Premium-gated placeholder widgets (e.g. segment results or
 blurred `x,xxx` insights shown to anonymous sessions) are omitted from
-the export instead of being included as placeholder noise.
+the export.
 
 ## Development
 

@@ -21,12 +21,11 @@
 - Do not request extra manifest permissions/host permissions for same-origin
   `fetch()` calls to `screener.in` endpoints; the content-script match
   pattern already covers them.
-- Never reformat `tests/fixtures/live/` — verbatim captured payloads
-  (provenance header = URL + capture date); they are in `.prettierignore`
-  and ESLint ignores. Refresh by recapturing, not by editing shapes.
+- Never reformat `tests/fixtures/live/` — verbatim captured payloads.
+  Refresh by recapturing, not by editing shapes.
 - Live tests (`tests/*.live.test.js`) must fail loudly: zero skips on
-  network errors, non-200s, or missing sections. Keep them polite
-  (sequential, browser UA, few GETs per endpoint).
+  network errors, non-200s, or missing sections. Keep requests
+  sequential with a browser UA.
 - `npm run package` builds and zips the Web Store upload artifact
   (`release/screener-ai-context-v<version>.zip`); bump `manifest.json`'s
   `version` before re-running for a new upload. `scripts/package.js`

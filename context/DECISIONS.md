@@ -76,44 +76,34 @@ fragile integration. One extra manual paste step is the far more durable
 tradeoff.
 Status: active
 
-## 2026-12-10 — Consolidated vs standalone mode from `[data-consolidated]`, never from `/standalone/`
+## 2026-12-10 — Consolidated vs standalone mode from `[data-consolidated]`
 
-Context: Live RELIANCE probes (2026-12-10) showed the canonical standalone
-URL is bare `/company/<SYM>/` with no mode segment; consolidated is
-`/company/<SYM>/consolidated/`. `/standalone/` never occurs. The old
-`/standalone/` URL test therefore always returned consolidated, and
-`schedules.js` unconditionally appended `&consolidated=` — which Screener
-treats as consolidated=true even with an empty value — so every lazy
-breakdown (schedules, segments, RPT, insights) was fetched consolidated
-and appended to standalone tables with mismatched figures.
-Decision: read mode authoritatively from `#company-info[data-consolidated]`
-(`"true"` only on the consolidated page; attribute absent on standalone),
-falling back to a `/consolidated/` URL check only when `#company-info` is
-absent. Consolidated schedule requests keep the `&consolidated=` suffix;
-standalone requests omit the parameter entirely. The same mode drives
-`extras.js` segments/RPT/insights parameters.
-Tradeoff: couples mode detection to one DOM attribute Screener does not
-publish as a contract — mitigated by the URL fallback and by offline +
-live contract tests pinning both RELIANCE pages. Rejected: body-text mode
-sniffing and any `/standalone/` URL test (never matches live markup).
+Context: Standalone pages use the bare `/company/<SYM>/` URL and
+consolidated pages add `/consolidated/`; `#company-info` carries
+`data-consolidated="true"` only on consolidated pages. Screener treats
+an empty `&consolidated=` schedules parameter as `consolidated=true`.
+Decision: read mode from `#company-info[data-consolidated]`, falling
+back to a `/consolidated/` URL check only when `#company-info` is
+absent. Consolidated schedule requests keep the `&consolidated=`
+suffix; standalone requests omit the parameter entirely. The same
+mode drives `extras.js` segments/RPT/insights parameters.
+Tradeoff: couples mode detection to an unpublished DOM attribute —
+mitigated by the URL fallback and contract tests pinning both
+RELIANCE pages. Rejected: detecting standalone from a `/standalone/`
+URL segment, which matches no live URL.
 Status: active
 
-## 2026-12-10 — `#top-ratios` is a `<ul>` list, not a table
+## 2026-12-10 — `#top-ratios` parsed as a `<ul>` list
 
-Context: Verified live on RELIANCE consolidated + standalone (2026-12-10):
-`#top-ratios` renders as a `<ul>` of 9 `<li>` items (`span.name` +
-`span.value` with inlined currency/number/unit), containing no `<table>`.
-The previous `overviewRatios()` read the first table inside it, always
-returned empty, and the advertised Key Ratios overview section was
-silently missing from every export.
-Decision: parse the `<ul>`/`<li>` items into a two-column Markdown
-key-value table (`Ratio` | `Value`, value incl. unit, e.g.
-`₹ 17,29,120 Cr.`), keeping a table fallback only if the markup ever
-reverts. Pinned by captured RELIANCE fixtures and the live contract test
-(`#top-ratios ul li`).
-Tradeoff: a bespoke reader for one section instead of the generic table
-helper — accepted because the generic path provably yields nothing on
-live markup. Schedule rows likewise now strip `tooltips` and any
-other non-primitive metadata keys so `%` rows cannot emit phantom
-columns or `[object Object]` cells.
+Context: `#top-ratios` is a `<ul>` of 9 `<li>` items (`span.name` +
+`span.value` inlining currency/number/unit, e.g. `₹ 17,29,120 Cr.`).
+Schedule `%` rows carry absolute values only in `tooltips` objects,
+plus an `isExpandable` JS string.
+Decision: parse the list items into a two-column Markdown key-value
+table (`Ratio` | `Value`), falling back to a table inside the
+container when no items parse. Strip `tooltips`, `isExpandable`, and
+any other non-primitive schedule keys so they cannot become phantom
+period columns or `[object Object]` cells.
+Tradeoff: a bespoke reader for one section instead of the generic
+table helper, which yields nothing on this markup.
 Status: active

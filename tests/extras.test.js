@@ -83,6 +83,14 @@ describe("extras.js premium placeholders", () => {
     expect(insightsTableToMarkdown(document.querySelector("table"))).toBe("");
   });
 
+  it("insightsTableToMarkdown still renders a table with a bare XX cell (separator masks only)", () => {
+    document.body.innerHTML =
+      "<table><tr><th>Metric</th><th>Mar 2026</th></tr>" +
+      "<tr><td>Rating</td><td>XX</td></tr></table>";
+    const md = insightsTableToMarkdown(document.querySelector("table"));
+    expect(md).toContain("| Rating | XX |");
+  });
+
   it("fetchSegmentsForSection omits the live premium segment fragment", async () => {
     const premiumHtml = fixtureText("segments-premium.html");
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, text: async () => premiumHtml }));

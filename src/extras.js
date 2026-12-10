@@ -70,13 +70,11 @@ const SEGMENT_SECTIONS = [
 
 /**
  * Consolidated vs standalone. Authoritative signal is
- * `#company-info[data-consolidated]` (present with `"true"` only on the
- * consolidated page; absent on the canonical bare standalone page
- * `/company/<SYM>/`). Verified live against RELIANCE consolidated +
- * standalone on 2026-12-10. Falls back to the URL `/consolidated/`
- * segment only when `#company-info` is absent entirely. Never infer
- * standalone from a `/standalone/` URL segment — that segment does not
- * occur in live Screener URLs.
+ * `#company-info[data-consolidated]` (`"true"` only on the
+ * consolidated page; the element is present with no attribute on the
+ * canonical bare standalone page `/company/<SYM>/`). Falls back to
+ * the URL `/consolidated/` segment only when `#company-info` is
+ * absent entirely.
  */
 export function getViewMode() {
   const info = document.querySelector("#company-info");
@@ -106,24 +104,22 @@ function insightsCellText(cell) {
 }
 
 /**
- * True when a whitespace-delimited token is a premium-blur mask such as
- * `x,xxx`, `xx,xxx`, `xxx.xx`, or a bare `xx`/`xxx` placeholder, rather
- * than a real figure. Token-based so ordinary prose containing the
- * letter x is not mistaken for masking.
+ * True when a whitespace-delimited token is a premium-blur mask such
+ * as `x,xxx`, `xx,xxx`, or `xxx.xx`. Token-based so ordinary prose
+ * containing the letter x is not mistaken for masking.
  */
 function isMaskedPlaceholderToken(token) {
   const bare = token.replace(/^[(["]+|[)\]".]+$/g, "");
-  return /^[xX]+(?:[.,][xX]+)+$/.test(bare) || /^[xX]{2,}$/.test(bare);
+  return /^[xX]+(?:[.,][xX]+)+$/.test(bare);
 }
 
 /** Used for both the server-rendered Yearly table (dom-sections.js) and the fetched Quarterly one. */
 export function insightsTableToMarkdown(table) {
   if (!table) return "";
-  // Premium-gated placeholder tables (verified live on RELIANCE,
-  // 2026-12-10) render a blurred inner table of `x,xxx`/`xxx.xx` masks.
-  // Exporting that is useless noise for the AI harness — omit silently.
-  // Scan per-cell (not raw textContent) so detection does not depend on
-  // whitespace text nodes between cells in the markup.
+  // Premium-gated placeholder tables (live RELIANCE, 2026-12-10)
+  // render `x,xxx`/`xxx.xx` masks in the data cells. Omit the table.
+  // Scan per-cell so detection does not depend on whitespace text
+  // nodes between cells in the markup.
   const cellTexts = Array.from(table.querySelectorAll("th,td")).map((cell) =>
     cell.textContent.replace(/\s+/g, " ").trim(),
   );
@@ -153,10 +149,9 @@ function segmentTbodyToMarkdown(headerCells, tbody) {
     )
     .filter((cells) => cells.some((c) => c !== ""));
   if (rows.length === 0) return "";
-  // Names-only premium placeholder (anonymous, verified live
-  // 2026-12-10): rows carry segment names but no numeric values beyond
-  // the first cell. Omit instead of emitting a names-only table under a
-  // full-width period header.
+  // Names-only premium placeholder (anonymous, live RELIANCE
+  // 2026-12-10): rows carry segment names but no numeric values
+  // beyond the first cell. Omit the block.
   const hasNumericData = rows.some((cells) => cells.slice(1).some((c) => /\d/.test(c)));
   if (!hasNumericData) return "";
 
@@ -170,10 +165,10 @@ function segmentHtmlToMarkdown(html) {
   const doc = parseHtml(html);
   const table = doc.querySelector("table");
   if (!table) return "";
-  // Anonymous segment responses are premium-gated (verified live on
-  // RELIANCE, 2026-12-10): a names-only nested table plus a
-  // "Please upgrade to premium for segment results" cell spanning all
-  // periods. Omit silently rather than exporting placeholder garbage.
+  // Anonymous segment responses are premium-gated (live RELIANCE,
+  // 2026-12-10): a names-only nested table plus a
+  // "Please upgrade to premium for segment results" cell spanning
+  // all periods. Omit the fragment.
   if (/upgrade to premium/i.test(doc.body ? doc.body.textContent : html)) return "";
 
   const periods = Array.from(table.querySelectorAll("thead th"))

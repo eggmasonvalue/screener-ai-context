@@ -31,13 +31,11 @@ function escapePipe(text) {
 }
 
 /**
- * Overview ratio box. Live contract (verified on RELIANCE consolidated +
- * standalone, 2026-12-10): `#top-ratios` is a `<ul>` of `<li>` items,
- * each with a `span.name` and a `span.value` (the value inlines currency,
- * number(s), and unit, e.g. `₹ 17,29,120 Cr.` or `₹ 1,612 / 1,152`) —
- * it is NOT a `<table>`. Rendered here as a crisp two-column Markdown
- * key-value table (name + formatted value incl. unit). Falls back to a
- * table read only if a future markup revert reintroduces one.
+ * Overview ratio box. `#top-ratios` is a `<ul>` of `<li>` items, each
+ * with a `span.name` and a `span.value` inlining currency, number(s),
+ * and unit (e.g. `₹ 17,29,120 Cr.` or `₹ 1,612 / 1,152`). Rendered
+ * here as a two-column Markdown key-value table. Falls back to the
+ * first table inside the container when no list items parse.
  */
 export function overviewRatios() {
   const el = document.getElementById("top-ratios");
