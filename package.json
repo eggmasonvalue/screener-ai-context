@@ -11,13 +11,17 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:md": "markdownlint-cli2 \"**/*.md\"",
-    "package": "npm run build && node scripts/package.js"
+    "package": "npm run build && node scripts/package.js",
+    "test": "vitest run --exclude '**/*.live.*'",
+    "test:live": "vitest run --config vitest.live.config.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.14.0",
     "esbuild": "^0.24.0",
     "eslint": "^9.14.0",
+    "jsdom": "^26.1.0",
     "markdownlint-cli2": "^0.14.0",
-    "prettier": "^3.3.3"
+    "prettier": "^3.3.3",
+    "vitest": "^3.2.7"
   }
 }

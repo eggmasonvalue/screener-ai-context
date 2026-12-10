@@ -21,8 +21,42 @@ export function companyTitle() {
   return h1 ? h1.textContent.trim() : document.title;
 }
 
-/** Overview ratio box (CMP, P/E, Market Cap, ROCE, ROE, etc). */
+/** Collapse whitespace Screener leaves inside an element's text. */
+function collapsedText(el) {
+  return el ? el.textContent.replace(/\s+/g, " ").trim() : "";
+}
+
+function escapePipe(text) {
+  return text.replace(/\|/g, "\\|");
+}
+
+/**
+ * Overview ratio box. Live contract (verified on RELIANCE consolidated +
+ * standalone, 2026-12-10): `#top-ratios` is a `<ul>` of `<li>` items,
+ * each with a `span.name` and a `span.value` (the value inlines currency,
+ * number(s), and unit, e.g. `₹ 17,29,120 Cr.` or `₹ 1,612 / 1,152`) —
+ * it is NOT a `<table>`. Rendered here as a crisp two-column Markdown
+ * key-value table (name + formatted value incl. unit). Falls back to a
+ * table read only if a future markup revert reintroduces one.
+ */
 export function overviewRatios() {
+  const el = document.getElementById("top-ratios");
+  if (!el) return "";
+  const items = Array.from(el.querySelectorAll("li"));
+  const rows = [];
+  for (const li of items) {
+    const name = collapsedText(li.querySelector(".name"));
+    const valueEl = li.querySelector(".value") || li.querySelector(".number");
+    const value = collapsedText(valueEl);
+    if (name && value) rows.push([name, value]);
+  }
+  if (rows.length > 0) {
+    const lines = ["| Ratio | Value |", "| --- | --- |"];
+    for (const [name, value] of rows) {
+      lines.push(`| ${escapePipe(name)} | ${escapePipe(value)} |`);
+    }
+    return section("Key Ratios (overview)", lines.join("\n"));
+  }
   return section("Key Ratios (overview)", firstTable("top-ratios"));
 }
 

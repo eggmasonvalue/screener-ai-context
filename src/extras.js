@@ -16,7 +16,10 @@
  *     blocks (Sales, Sales Growth %, Profit, Profit %, Profit Growth %,
  *     Capital Employed, ROCE %) all present in the same fetch — Screener's
  *     own JS just toggles which one is visible, so no need to simulate
- *     that toggle.
+ *     that toggle. Anonymous responses are premium-gated placeholders
+ *     ("upgrade to premium", names-only rows) and are omitted silently;
+ *     the same applies to masked `x,xxx` Company Insights placeholders.
+ *     See `segmentHtmlToMarkdown` / `insightsTableToMarkdown`.
  *
  *   - Related Party Transactions:
  *       GET /results/rpt/<companyId>/<consolidated|standalone>/
@@ -65,9 +68,22 @@ const SEGMENT_SECTIONS = [
   { id: "profit-loss", label: "Annual" },
 ];
 
-/** Consolidated vs standalone, read from the page URL (`/company/<T>/<mode>/...`). */
+/**
+ * Consolidated vs standalone. Authoritative signal is
+ * `#company-info[data-consolidated]` (present with `"true"` only on the
+ * consolidated page; absent on the canonical bare standalone page
+ * `/company/<SYM>/`). Verified live against RELIANCE consolidated +
+ * standalone on 2026-12-10. Falls back to the URL `/consolidated/`
+ * segment only when `#company-info` is absent entirely. Never infer
+ * standalone from a `/standalone/` URL segment — that segment does not
+ * occur in live Screener URLs.
+ */
 export function getViewMode() {
-  return location.pathname.includes("/standalone/") ? "standalone" : "consolidated";
+  const info = document.querySelector("#company-info");
+  if (info) {
+    return info.getAttribute("data-consolidated") === "true" ? "consolidated" : "standalone";
+  }
+  return location.pathname.includes("/consolidated/") ? "consolidated" : "standalone";
 }
 
 function parseHtml(html) {
@@ -89,9 +105,29 @@ function insightsCellText(cell) {
   return clone.textContent.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * True when a whitespace-delimited token is a premium-blur mask such as
+ * `x,xxx`, `xx,xxx`, `xxx.xx`, or a bare `xx`/`xxx` placeholder, rather
+ * than a real figure. Token-based so ordinary prose containing the
+ * letter x is not mistaken for masking.
+ */
+function isMaskedPlaceholderToken(token) {
+  const bare = token.replace(/^[(["]+|[)\]".]+$/g, "");
+  return /^[xX]+(?:[.,][xX]+)+$/.test(bare) || /^[xX]{2,}$/.test(bare);
+}
+
 /** Used for both the server-rendered Yearly table (dom-sections.js) and the fetched Quarterly one. */
 export function insightsTableToMarkdown(table) {
   if (!table) return "";
+  // Premium-gated placeholder tables (verified live on RELIANCE,
+  // 2026-12-10) render a blurred inner table of `x,xxx`/`xxx.xx` masks.
+  // Exporting that is useless noise for the AI harness — omit silently.
+  // Scan per-cell (not raw textContent) so detection does not depend on
+  // whitespace text nodes between cells in the markup.
+  const cellTexts = Array.from(table.querySelectorAll("th,td")).map((cell) =>
+    cell.textContent.replace(/\s+/g, " ").trim(),
+  );
+  if (cellTexts.some((text) => text.split(" ").some(isMaskedPlaceholderToken))) return "";
   const rows = Array.from(table.querySelectorAll("tr"));
   if (rows.length === 0) return "";
   const lines = [];
@@ -117,6 +153,12 @@ function segmentTbodyToMarkdown(headerCells, tbody) {
     )
     .filter((cells) => cells.some((c) => c !== ""));
   if (rows.length === 0) return "";
+  // Names-only premium placeholder (anonymous, verified live
+  // 2026-12-10): rows carry segment names but no numeric values beyond
+  // the first cell. Omit instead of emitting a names-only table under a
+  // full-width period header.
+  const hasNumericData = rows.some((cells) => cells.slice(1).some((c) => /\d/.test(c)));
+  if (!hasNumericData) return "";
 
   const header = `| ${headerCells.join(" | ")} |`;
   const sep = `| ${headerCells.map(() => "---").join(" | ")} |`;
@@ -128,6 +170,11 @@ function segmentHtmlToMarkdown(html) {
   const doc = parseHtml(html);
   const table = doc.querySelector("table");
   if (!table) return "";
+  // Anonymous segment responses are premium-gated (verified live on
+  // RELIANCE, 2026-12-10): a names-only nested table plus a
+  // "Please upgrade to premium for segment results" cell spanning all
+  // periods. Omit silently rather than exporting placeholder garbage.
+  if (/upgrade to premium/i.test(doc.body ? doc.body.textContent : html)) return "";
 
   const periods = Array.from(table.querySelectorAll("thead th"))
     .map((th) => th.textContent.trim())
